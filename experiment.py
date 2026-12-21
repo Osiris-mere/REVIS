@@ -2,6 +2,9 @@ import argparse
 import json
 import random
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from http.client import HTTPException
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -113,6 +116,59 @@ def run(model, train, val, tests, out, oh, cal, layers, taus):
     return summary
 
 
+def ensure_image(path, download):
+    def validate(file):
+        with Image.open(file) as im:
+            im.load()
+
+    if path.is_file():
+        try:
+            validate(path)
+            return
+        except OSError:
+            if not download:
+                raise
+    if not download:
+        raise FileNotFoundError(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".part")
+    split = path.name.split("_")[1]
+    for attempt in range(4):
+        host = ("s3.amazonaws.com", "s3.us-east-1.amazonaws.com")[attempt % 2]
+        url = f"https://{host}/images.cocodataset.org/{split}/{path.name}"
+        try:
+            with urlopen(url, timeout=45) as response:
+                temp.write_bytes(response.read())
+            validate(temp)
+            temp.replace(path)
+            return
+        except (HTTPException, OSError) as error:
+            print(f"{attempt + 1}/4 {url}: {error}", flush=True)
+            if attempt == 3:
+                raise
+            time.sleep(2**attempt)
+
+
+def prepare_images(paths, download):
+    failed = []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        tasks = {pool.submit(ensure_image, path, download): path for path in paths}
+        for n, task in enumerate(as_completed(tasks), 1):
+            try:
+                task.result()
+            except (HTTPException, OSError, ValueError) as error:
+                failed.append(f"{tasks[task]}: {error}")
+            if n % 10 == 0 or n == len(paths):
+                print(
+                    f"Images checked {n}/{len(paths)}, failed {len(failed)}", flush=True
+                )
+    if failed:
+        raise RuntimeError(
+            "Image preparation failed. Retry to reuse valid images.\n"
+            + "\n".join(failed)
+        )
+
+
 def main():
     p = argparse.ArgumentParser()
     for arg in ("train", "val", "pope", "out"):
@@ -150,6 +206,7 @@ def main():
         s: read(args.pope / f"coco_pope_{s}.json")[: args.limit]
         for s in ("random", "popular", "adversarial")
     }
+    paths = []
     for root, names in [
         (args.train, [r["image_id"] + ".jpg" for r in oh] + [r["image"] for r in cal]),
         (args.val, [r["image"] for rows in tests.values() for r in rows]),
@@ -158,18 +215,8 @@ def main():
         for name in sorted(set(names)):
             if not re.fullmatch(r"COCO_" + split + r"_[0-9]{12}[.]jpg", name):
                 raise ValueError(name)
-            if args.download and not (root / name).exists():
-                root.mkdir(parents=True, exist_ok=True)
-                temp = (root / name).with_suffix(".part")
-                with urlopen(
-                    f"https://s3.amazonaws.com/images.cocodataset.org/{split}/{name}", timeout=40
-                ) as response:
-                    temp.write_bytes(response.read())
-                with Image.open(temp) as im:
-                    im.verify()
-                temp.replace(root / name)
-            if not (root / name).is_file():
-                raise FileNotFoundError(root / name)
+            paths.append(root / name)
+    prepare_images(paths, args.download)
     if args.prepare_only:
         print("Images ready", len(oh), len(cal), {k: len(v) for k, v in tests.items()})
         return
