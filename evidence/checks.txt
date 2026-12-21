@@ -1,0 +1,27 @@
+test_adaptive (test_revis.Tests.test_adaptive) ... ok
+test_bad_label (test_revis.Tests.test_bad_label) ... ok
+test_cleanup (test_revis.Tests.test_cleanup) ... ok
+test_constant (test_revis.Tests.test_constant) ... ok
+test_leak (test_revis.Tests.test_leak) ... ok
+test_metrics (test_revis.Tests.test_metrics) ... ok
+test_no_positive (test_revis.Tests.test_no_positive) ... ok
+test_parity (test_revis.Tests.test_parity) ... ok
+test_projection (test_revis.Tests.test_projection) ... ok
+test_short (test_revis.Tests.test_short) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.007s
+
+OK
+OH 100 100
+coco_pope_calibration_merged.jsonl 5952 992 Counter({'yes': 2976, 'no': 2976}) overlap 1
+coco_pope_adversarial.json 3000 500 Counter({'yes': 1500, 'no': 1500}) overlap 0
+coco_pope_popular.json 3000 500 Counter({'yes': 1500, 'no': 1500}) overlap 0
+coco_pope_random.json 3000 500 Counter({'yes': 1500, 'no': 1500}) overlap 0
+vector entries 29 width 3584
+always (1001, 1001) mean relative change 2.5
+fixed (400, 1001) mean relative change 0.999001
+adaptive (400, 1001) mean relative change 1.912356
+Using a slow image processor as `use_fast` is unset and a slow processor was saved with this model. `use_fast=True` will be the default behavior in v4.52, even if the model was saved with a slow processor. This will result in minor differences in outputs. You'll still be able to use a slow processor with `use_fast=False`.
+Source hidden size and layers 2048 36
+PASS random-weight integration: 4 grid points, 8 variants, hooks removed
