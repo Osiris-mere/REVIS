@@ -51,7 +51,7 @@ class Gate(MADRSteeringHook_visual_only):
 
 
 class Qwen:
-    def __init__(self, name):
+    def __init__(self, name, nf4=False):
         from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -60,11 +60,30 @@ class Qwen:
             if device == "cpu"
             else (torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16)
         )
-        self.model = (
-            Qwen2_5_VLForConditionalGeneration.from_pretrained(name, torch_dtype=dtype)
-            .to(device)
-            .eval()
-        )
+        options = {"torch_dtype": dtype}
+        if nf4:
+            if device != "cuda":
+                raise RuntimeError("NF4 requires CUDA in this runner")
+            from transformers import BitsAndBytesConfig
+
+            options.update(
+                device_map={"": 0},
+                quantization_config=BitsAndBytesConfig(
+                    load_in_4bit=True,
+                    bnb_4bit_quant_type="nf4",
+                    bnb_4bit_compute_dtype=dtype,
+                    bnb_4bit_use_double_quant=True,
+                    llm_int8_skip_modules=["visual", "lm_head"],
+                ),
+            )
+        self.model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+            name, **options
+        ).eval()
+        if not nf4:
+            self.model.to(device)
+        elif not getattr(self.model, "is_loaded_in_4bit", False):
+            raise RuntimeError("4-bit loading failed")
+        print("Model ready", device, dtype, "NF4", nf4, flush=True)
         self.processor = AutoProcessor.from_pretrained(name, max_pixels=512 * 28 * 28)
         self.layers = get_llm_layers_module(self.model)
         ids = [

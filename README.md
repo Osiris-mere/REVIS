@@ -62,3 +62,16 @@ python probe.py ../revis-source/vector/qwen2.5vl_none_image.pt
 ```
 
 probe.py 使用官方向量和人工控制的余弦相似度检查干预强度。报告中与问答性能分开记录。
+
+## Windows / RTX 4060 低显存实验
+
+在装好 requirements.txt 和 CUDA 版 PyTorch 的虚拟环境中执行以下命令。
+
+```powershell
+python -m pip install accelerate==1.6.0 bitsandbytes==0.46.1
+python -X utf8 gpu.py pilot
+```
+
+启动器下载固定版本 POPE 标注及所需图片，缓存到 runs/cache。pilot 使用 8 条向量样本、12 题校准、每组前 6 题测试。medium 每组前 300 题，full 使用全部问题。可加 --prepare-only 仅准备数据。每次生成独立时间戳目录，成功后将 JSON 和 JSONL 打包到 runs 下。模型从 Hugging Face 下载，首次需完整原始权重的磁盘空间。
+
+此路径使用 NF4 双重量化，保留视觉编码器和输出头精度，所有对照组使用一致的加载方式。量化会影响结果，请单独报告。CPU 测试不验证显存峰值或 CUDA 内核。

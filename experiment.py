@@ -12,7 +12,11 @@ from revis import Gate, Qwen, extract
 
 
 def read(path):
-    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    rows = [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
     if not rows or any(r["label"] not in ("yes", "no") or not r["text"] for r in rows):
         raise ValueError(path)
     return rows
@@ -44,7 +48,8 @@ def metrics(rows):
 
 def evaluate(model, root, rows, gate, path):
     results = []
-    with path.open("x") as f:
+    print("Evaluating", path.name, len(rows), flush=True)
+    with path.open("x", encoding="utf-8") as f:
         for row in rows:
             answer, margin = model.predict(root / row["image"], row["text"], gate)
             results.append(dict(row, prediction=answer, margin=margin))
@@ -120,13 +125,16 @@ def main():
     p.add_argument("--samples", type=int, default=100)
     p.add_argument("--download", action="store_true", help="Fetch missing COCO images")
     p.add_argument("--prepare-only", action="store_true")
+    p.add_argument("--nf4", action="store_true")
     args = p.parse_args()
     if args.samples < 2 or args.cal < 1 or (args.limit is not None and args.limit < 1):
         p.error("Need >=2 extraction samples and positive calibration/test sizes")
     torch.manual_seed(42)
     rng = random.Random(42)
     oh = rng.sample(
-        json.loads(Path("data/OH_sampled_data_100.json").read_text())["annotations"],
+        json.loads(Path("data/OH_sampled_data_100.json").read_text(encoding="utf-8"))[
+            "annotations"
+        ],
         args.samples,
     )
     excluded = {r["image_id"] + ".jpg" for r in oh}
@@ -175,7 +183,7 @@ def main():
     )
     print(
         run(
-            Qwen(args.model),
+            Qwen(args.model, nf4=args.nf4),
             args.train,
             args.val,
             tests,
