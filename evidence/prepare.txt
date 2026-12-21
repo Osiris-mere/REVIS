@@ -1,0 +1,16 @@
+test_adaptive (test_revis.Tests.test_adaptive) ... ok
+test_bad_label (test_revis.Tests.test_bad_label) ... ok
+test_cleanup (test_revis.Tests.test_cleanup) ... ok
+test_constant (test_revis.Tests.test_constant) ... ok
+test_leak (test_revis.Tests.test_leak) ... ok
+test_metrics (test_revis.Tests.test_metrics) ... ok
+test_no_positive (test_revis.Tests.test_no_positive) ... ok
+test_parity (test_revis.Tests.test_parity) ... ok
+test_projection (test_revis.Tests.test_projection) ... ok
+test_short (test_revis.Tests.test_short) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.007s
+
+OK
+Images ready 2 2 {'random': 2, 'popular': 2, 'adversarial': 2}
