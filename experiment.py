@@ -162,7 +162,7 @@ def main():
                 root.mkdir(parents=True, exist_ok=True)
                 temp = (root / name).with_suffix(".part")
                 with urlopen(
-                    f"https://images.cocodataset.org/{split}/{name}", timeout=40
+                    f"https://s3.amazonaws.com/images.cocodataset.org/{split}/{name}", timeout=40
                 ) as response:
                     temp.write_bytes(response.read())
                 with Image.open(temp) as im:
